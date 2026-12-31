@@ -24,13 +24,17 @@ struct WorkoutRow: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Label(Self.durationText(workout.duration), systemImage: "clock")
                 if let distance = workout.distanceMeters, distance > 100 {
-                    Label(String(format: "%.1f km", distance / 1000), systemImage: "location.north.fill")
+                    Label("\(decimalText(distance / 1000)) km", systemImage: "location.north.fill")
                 }
                 Label(heartRateText, systemImage: "heart.fill")
                     .foregroundStyle(workout.averageHeartRate == nil ? .secondary : .primary)
             }
             .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
             .labelStyle(TrailingIconLabelStyle())
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.secondaryText.opacity(0.6))
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -56,9 +60,11 @@ private struct TrailingIconLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
             configuration.title
+            // Fast bredd så att siffrorna hamnar rakt under varandra oavsett symbol.
             configuration.icon
                 .font(.caption)
                 .foregroundStyle(Theme.cyan.opacity(0.8))
+                .frame(width: 16)
         }
     }
 }

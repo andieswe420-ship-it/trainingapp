@@ -26,6 +26,9 @@ final class LiveHeartRate {
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var session: HKWorkoutSession?
+    /// Passet avslutades i telefonen utan kontakt med klockan – skickas när den hör av sig,
+    /// annars fortsätter klockan att spela in.
+    @ObservationIgnored private var pendingEnd = false
     @ObservationIgnored private let delegate = MirroredSessionDelegate()
 
     private init() {
@@ -39,6 +42,7 @@ final class LiveHeartRate {
 
     /// Öppnar klockappen och startar ett pass där. Klockan spelar in passet och sparar det i Hälsa.
     func startWatchWorkout(activity: HKWorkoutActivityType, outdoor: Bool) async -> Bool {
+        pendingEnd = false
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = activity
@@ -52,8 +56,13 @@ final class LiveHeartRate {
     }
 
     func send(_ message: LiveWorkoutMessage) async {
-        guard let session, let data = message.encoded() else { return }
-        try? await session.sendToRemoteWorkoutSession(data: data)
+        guard let data = message.encoded() else { return }
+        do {
+            guard let session else { throw CancellationError() }
+            try await session.sendToRemoteWorkoutSession(data: data)
+        } catch {
+            if case .end = message { pendingEnd = true }
+        }
     }
 
     private func attach(_ session: HKWorkoutSession) {
@@ -61,6 +70,10 @@ final class LiveHeartRate {
         session.delegate = delegate
         isConnected = true
         bpm = nil
+        if pendingEnd {
+            pendingEnd = false
+            Task { await send(.end) }
+        }
     }
 
     private func handle(_ messages: [LiveWorkoutMessage]) {

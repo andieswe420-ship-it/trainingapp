@@ -11,6 +11,7 @@ struct WorkoutListView: View {
             content
                 .themedScreen()
                 .navigationTitle("Pass")
+                .navigationDestination(for: WorkoutSummary.self) { WorkoutDetailView(workout: $0) }
                 .refreshable {
                     await health.refresh()
                     await syncNow()
@@ -130,8 +131,12 @@ struct WorkoutListView: View {
                                 SectionTitle(weekTitle(week))
                                 VStack(spacing: 0) {
                                     ForEach(week.workouts) { workout in
-                                        WorkoutRow(workout: workout)
-                                            .padding(.vertical, 10)
+                                        NavigationLink(value: workout) {
+                                            WorkoutRow(workout: workout)
+                                                .padding(.vertical, 10)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
                                         if workout.id != week.workouts.last?.id {
                                             Divider().overlay(Theme.border)
                                         }
@@ -184,7 +189,7 @@ struct WorkoutListView: View {
             HStack {
                 MetricView(value: "\(week.workouts.count)", label: "Pass")
                 MetricView(value: Self.hoursText(week.minutes), label: "Tid")
-                MetricView(value: String(format: "%.1f", week.kilometers), label: "km")
+                MetricView(value: decimalText(week.kilometers), label: "km")
             }
             .padding(.vertical, 4)
             .card(raised: true)
@@ -195,6 +200,8 @@ struct WorkoutListView: View {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = .current
         let number = calendar.component(.weekOfYear, from: week.start)
+        // Innevarande vecka sammanfattas redan i kortet ovanför.
+        if week.start == Self.weekStart(of: .now) { return "Vecka \(number)" }
         let count = week.workouts.count == 1 ? "1 pass" : "\(week.workouts.count) pass"
         return "Vecka \(number) · \(count) · \(Self.hoursText(week.minutes))"
     }

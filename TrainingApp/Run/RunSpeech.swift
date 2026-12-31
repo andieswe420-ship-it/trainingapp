@@ -78,7 +78,7 @@ enum RunSpeech {
     }
 
     static func distanceShort(_ meters: Double) -> String {
-        meters >= 1000 ? String(format: "%.2f km", meters / 1000) : "\(Int(meters.rounded())) m"
+        meters >= 1000 ? "\(decimalText(meters / 1000, decimals: 2)) km" : "\(Int(meters.rounded())) m"
     }
 
     static func paceShort(_ secondsPerKm: Double?) -> String {
@@ -157,6 +157,6 @@ enum RunSpeech {
         guard meters >= 1000 else { return "\(Int((meters / 10).rounded()) * 10) meter" }
         let km = (meters / 100).rounded() / 10
         if km == km.rounded() { return km == 1 ? "en kilometer" : "\(Int(km)) kilometer" }
-        return "\(String(format: "%.1f", km).replacingOccurrences(of: ".", with: ",")) kilometer"
+        return "\(decimalText(km)) kilometer"
     }
 }

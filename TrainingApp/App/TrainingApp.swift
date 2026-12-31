@@ -31,6 +31,8 @@ struct TrainingApp: App {
         health.observeNewWorkouts {
             guard sync.isSignedIn, health.state != .loading else { return }
             await health.refresh()
+            // Låst telefon: Hälsa går inte att läsa. refreshOnActivate tar igen det när appen öppnas.
+            guard health.state == .loaded else { return }
             let coachAsked = await sync.sync(
                 workouts: health.workouts,
                 samples: health.samples,
@@ -87,8 +89,11 @@ struct TrainingApp: App {
 
     /// När appen öppnas igen: hämta nytt från Hälsa, synka och uppdatera plan och chatt.
     private func refreshOnActivate() async {
-        guard healthStore.state == .loaded else { return }
+        // Även efter .failed: Hälsa går inte att läsa när telefonen är låst, så en bakgrundssynk
+        // direkt efter ett pass kan ha misslyckats och ska då tas igen här.
+        guard healthStore.state != .idle, healthStore.state != .loading else { return }
         await healthStore.refresh()
+        guard healthStore.state == .loaded else { return }
         await sync.sync(workouts: healthStore.workouts, samples: healthStore.samples, daily: healthStore.dailyMetrics)
         await coachStore.refresh()
         await planStore.loadLatest()
