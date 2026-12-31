@@ -26,8 +26,7 @@ final class WatchWorkoutManager {
         delegate.onState = { [weak self] state, date in self?.didChange(to: state, at: date) }
         delegate.onMessages = { [weak self] messages in self?.handle(messages) }
         delegate.onFailure = { [weak self] message in
-            self?.errorMessage = message
-            self?.state = .failed
+            self?.didFail(message)
         }
     }
 
@@ -66,11 +65,32 @@ final class WatchWorkoutManager {
             state = .running
             heartRate = nil
             errorMessage = nil
-            try await session.startMirroringToCompanionDevice()
         } catch {
             errorMessage = "Kunde inte starta passet: \(error.localizedDescription)"
-            state = session == nil ? .failed : state
+            state = .failed
+            // Släpp det misslyckade passet, annars går det inte att starta ett nytt.
+            session?.end()
+            session = nil
+            builder = nil
+            return
         }
+        // Utan spegling saknar telefonen puls, men klockan spelar ändå in passet.
+        do {
+            try await session?.startMirroringToCompanionDevice()
+        } catch {
+            errorMessage = "Ingen kontakt med telefonen – passet spelas in ändå."
+        }
+    }
+
+    /// Passet avbröts av systemet: spara det som hunnit spelas in och gör klart för ett nytt.
+    private func didFail(_ message: String) {
+        errorMessage = message
+        guard builder != nil else {
+            state = .failed
+            session = nil
+            return
+        }
+        Task { await save(at: .now) }
     }
 
     func pause() { session?.pause() }
@@ -126,6 +146,7 @@ final class WatchWorkoutManager {
 
     private func save(at date: Date) async {
         guard let builder else { return }
+        self.builder = nil // Spara bara en gång, även om både stopp och fel rapporteras.
         do {
             try await builder.endCollection(at: date)
             _ = try await builder.finishWorkout()
@@ -135,7 +156,6 @@ final class WatchWorkoutManager {
             state = .failed
         }
         session = nil
-        self.builder = nil
     }
 }
 

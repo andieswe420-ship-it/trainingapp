@@ -22,7 +22,8 @@ HealthKit  ──►  Supabase  ──►  AI-planerare  ──►  WorkoutKit  
    **Bakgrund:** `observeNewWorkouts` (HKObserverQuery + background delivery, entitlement i
    `project.yml`) registreras i `TrainingApp.init` och väcker appen när ett pass sparas →
    synk → coachens check-in → lokal notis om appen inte är öppen. När appen blir aktiv
-   (scenePhase) synkas och uppdateras plan och chatt.
+   (scenePhase) synkas och uppdateras plan och chatt. Hälsa går inte att läsa när telefonen är låst –
+   då blir läget `.failed`, och `refreshOnActivate` tar igen synken när appen öppnas.
 2. **Supabase** – projekt `trainingapp` (ref `whuleymkapsysrjxyfyx`, eu-north-1).
    `SyncService` är det enda stället som pratar med `SupabaseClient`. Synkar
    `WorkoutSummary` → `workouts`, `HealthSample` → `health_samples` (upsert på HealthKits UUID)
@@ -36,9 +37,8 @@ HealthKit  ──►  Supabase  ──►  AI-planerare  ──►  WorkoutKit  
    Appen anropar den (användarens JWT) → en rad med status `pending` skapas i
    `training_plans` och id:t returneras direkt → planen genereras i bakgrunden
    (`EdgeRuntime.waitUntil`) → raden blir `ready`/`failed`. `PlanStore` pollar raden.
-   Funktionen sammanfattar 90 dagars historik (`summary.ts`: daglig HRV-median, vilopuls,
-   veckobelastning, passlista) och anropar Claude via **OpenRouter**
-   (`anthropic/claude-opus-5.5`, reserv `anthropic/claude-opus-5`, `reasoning.effort: medium`)
+   Funktionen sammanfattar 90 dagars historik (`buildSummary` i `_shared/context.ts`: daglig HRV-median,
+   vilopuls, veckobelastning, passlista) och anropar AI-leverantören (se nedan)
    med strukturerad output (`response_format: json_schema`, strict) genererad från `schema.ts`
    (Zod). Svaret valideras med Zod innan det sparas.
    Planformatet speglar WorkoutKit: uppvärmning/nedvarvning i minuter, block med
@@ -111,7 +111,8 @@ HealthKit  ──►  Supabase  ──►  AI-planerare  ──►  WorkoutKit  
    klockappen (`HKHealthStore.startWatchApp`); `LiveHeartRate` (HealthKit/, sätter
    `workoutSessionMirroringStartHandler` vid appstart) tar emot det speglade passet och pulsen.
    iOS 17 saknar egen `HKLiveWorkoutBuilder` i telefonen – därför datakanalen. Paus/fortsätt/avsluta
-   skickas till klockan; avslutas passet på klockan slutar röstcoachen också. Pulscues: en gång i
+   skickas till klockan; avslutas passet på klockan slutar röstcoachen också. Saknas kontakt när passet
+   avslutas skickas avslutet när klockan hör av sig (`pendingEnd`). Pulscues: en gång i
    minuten efter första minuten vid pulsmål (zon eller intervall), plus puls i kilometercuen. Zonerna
    uppskattas från högsta uppmätta puls (zon n = 40+10n till 50+10n % av max) – klockans egna zoner
    går inte att läsa. Klockappen (visningsnamn "Runner's High", inte "Träning" som Apples app) spelar in
@@ -160,9 +161,9 @@ TrainingApp/
   Views/                    SwiftUI-vyer
   Scheduling/               WorkoutKit (behörighet, översättning av planen, schemaläggning)
   Run/                      Röstcoach under löpning (RunSession, RunVoice, RunSpeech)
+  Resources/                Assets.xcassets
 TrainingAppWatch/           Klockapp för röstcoachen (passet + live-puls till telefonen)
 Shared/                     Kod som delas av iPhone- och klockappen (LiveWorkoutMessage)
-  Resources/                Assets.xcassets
 ```
 
 ## Regler för arbete i repot
