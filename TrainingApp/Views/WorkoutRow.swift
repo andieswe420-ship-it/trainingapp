@@ -31,6 +31,10 @@ struct WorkoutRow: View {
             }
             .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
             .labelStyle(TrailingIconLabelStyle())
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.secondaryText.opacity(0.6))
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)

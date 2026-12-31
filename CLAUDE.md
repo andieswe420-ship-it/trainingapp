@@ -19,6 +19,7 @@ HealthKit  ──►  Supabase  ──►  AI-planerare  ──►  WorkoutKit  
    i 10-bpm-intervall, pulsåterhämtning och löpdynamik. Per dag: sömn (faser, räknas till
    dagen man vaknar, en källa per natt), steg, aktiv energi, träningsminuter, ståtimmar,
    andningsfrekvens och handledstemperatur. Saknad behörighet för en typ ger bara tom data.
+   Pulskurvan för ett enskilt pass hämtas först när passdetaljen öppnas (`heartRateCurve(for:)`).
    **Bakgrund:** `observeNewWorkouts` (HKObserverQuery + background delivery, entitlement i
    `project.yml`) registreras i `TrainingApp.init` och väcker appen när ett pass sparas →
    synk → coachens check-in → lokal notis om appen inte är öppen. När appen blir aktiv
@@ -152,7 +153,8 @@ supabase/migrations/        Databasschema (SQL)
 supabase/functions/         Edge Functions (plan-week, coach, weekly-plans, insights, run-brief, _shared)
 TrainingApp/
   App/                      @main-app, AppDelegate (notiser), AppRouter (flikar), Notifications
-  Analysis/                 TrendAnalysis (beräkningar), TrendSnapshot (nyckeltal till AI-analysen)
+  Analysis/                 TrendAnalysis (beräkningar), TrendSnapshot (nyckeltal till AI-analysen),
+                            HeartRateCurve (pulskurva och zoner i passdetaljen, `WorkoutDetailView`)
   HealthKit/                HealthKitManager (läsning, behörighet)
   Models/                   WorkoutSummary, HealthSample, DailyMetrics, HealthMetrics, TrainingPlan,
                             CoachMessage, AthleteProfile, svenska namn

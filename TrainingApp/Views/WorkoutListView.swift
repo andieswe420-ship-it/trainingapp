@@ -11,6 +11,7 @@ struct WorkoutListView: View {
             content
                 .themedScreen()
                 .navigationTitle("Pass")
+                .navigationDestination(for: WorkoutSummary.self) { WorkoutDetailView(workout: $0) }
                 .refreshable {
                     await health.refresh()
                     await syncNow()
@@ -130,8 +131,12 @@ struct WorkoutListView: View {
                                 SectionTitle(weekTitle(week))
                                 VStack(spacing: 0) {
                                     ForEach(week.workouts) { workout in
-                                        WorkoutRow(workout: workout)
-                                            .padding(.vertical, 10)
+                                        NavigationLink(value: workout) {
+                                            WorkoutRow(workout: workout)
+                                                .padding(.vertical, 10)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
                                         if workout.id != week.workouts.last?.id {
                                             Divider().overlay(Theme.border)
                                         }

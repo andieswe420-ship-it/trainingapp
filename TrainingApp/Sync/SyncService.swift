@@ -297,3 +297,27 @@ extension SyncService {
         )
     }
 }
+
+// MARK: - Passanteckningar
+
+extension SyncService {
+    private struct WorkoutNoteRow: Decodable {
+        let athleteNote: String?
+
+        enum CodingKeys: String, CodingKey {
+            case athleteNote = "athlete_note"
+        }
+    }
+
+    /// Vad passet faktiskt var enligt personen (sparas av coachen), om något är noterat.
+    func fetchWorkoutNote(id: UUID) async throws -> String? {
+        guard let client else { throw SyncError.notConfigured }
+        let rows: [WorkoutNoteRow] = try await client.from("workouts")
+            .select("athlete_note")
+            .eq("id", value: id.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first?.athleteNote
+    }
+}

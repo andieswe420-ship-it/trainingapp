@@ -183,6 +183,26 @@ final class HealthKitManager {
         return buckets
     }
 
+    /// Pulskurvan för ett pass, till passdetaljen. Tom om puls saknas eller Hälsa inte går att läsa.
+    func heartRateCurve(for workout: WorkoutSummary) async -> [HeartRatePoint] {
+        let predicate = HKQuery.predicateForSamples(
+            withStart: workout.start,
+            end: workout.end,
+            options: .strictStartDate
+        )
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        let points = ((try? await descriptor.result(for: store)) ?? []).map {
+            HeartRatePoint(
+                seconds: $0.startDate.timeIntervalSince(workout.start),
+                bpm: $0.quantity.doubleValue(for: Self.bpm)
+            )
+        }
+        return HeartRateCurve.smoothed(points, duration: workout.end.timeIntervalSince(workout.start))
+    }
+
     private func latestSample(_ kind: HealthSample.Kind) async throws -> MetricSample? {
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: kind.quantityType)],
